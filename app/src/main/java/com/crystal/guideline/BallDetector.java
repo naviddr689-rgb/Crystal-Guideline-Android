@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class BallDetector {
+    private static volatile String debugStatus = "Waiting for screen frames";
+    public static String getDebugStatus() { return debugStatus; }
     public static final class Ball {
         public final float x, y, radius;
         public final boolean cue;
@@ -29,7 +31,7 @@ public final class BallDetector {
 
     public static List<Ball> detect(Image image) {
         List<Ball> result = new ArrayList<>();
-        if (image == null || image.getPlanes().length == 0) return result;
+        if (image == null || image.getPlanes().length == 0) { debugStatus = "No image frame"; return result; }
 
         int width=image.getWidth(), height=image.getHeight();
         Image.Plane plane=image.getPlanes()[0];
@@ -81,10 +83,10 @@ public final class BallDetector {
         }
 
         int tableW=right-left+1, tableH=bottom-top+1;
-        if (bestCount<100 || tableW<gw*0.38f || tableH<gh*0.30f) return result;
+        if (bestCount<100 || tableW<gw*0.38f || tableH<gh*0.30f) { debugStatus = "Table not found | felt=" + bestCount + " | frame=" + width + "x" + height; return result; }
         float tableRatio=(float)tableW/tableH;
         float fill=bestCount/(float)(tableW*tableH);
-        if (tableRatio<1.25f || tableRatio>2.65f || fill<0.48f) return result;
+        if (tableRatio<1.25f || tableRatio>2.65f || fill<0.48f) { debugStatus = "Table rejected | ratio=" + String.format(java.util.Locale.US, "%.2f", tableRatio) + " | fill=" + String.format(java.util.Locale.US, "%.2f", fill); return result; }
 
         // Only inspect pixels inside the detected felt rectangle.
         byte[] mask=new byte[felt.length];
@@ -154,6 +156,9 @@ public final class BallDetector {
             Candidate c=candidates.get(i);
             result.add(new Ball(c.x,c.y,c.radius,i==cueIndex));
         }
+        int cueCount = 0;
+        for (Ball ball : result) if (ball.cue) cueCount++;
+        debugStatus = "Table found | balls=" + result.size() + " | cue=" + (cueCount > 0 ? "yes" : "no");
         return result;
     }
 }
