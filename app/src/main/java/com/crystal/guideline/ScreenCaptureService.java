@@ -78,8 +78,10 @@ public class ScreenCaptureService extends Service {
             try {
                 image = reader.acquireLatestImage();
                 if (image != null) {
-                    // Frames stay on-device. Ball detection is the next development step.
+                    // Analyze sampled pixels locally; no frame is uploaded or persisted.
                     framesReceived++;
+                    java.util.List<BallDetector.Ball> balls = BallDetector.detect(image);
+                    OverlayService.updateDetectedBalls(balls);
                     if (framesReceived == 1) {
                         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                         nm.notify(41, buildNotification("Screen capture connected"));
