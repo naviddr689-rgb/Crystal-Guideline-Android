@@ -13,7 +13,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
-public class OverlayService extends Service {
+public class OverlayService extends Service {\n    private static volatile OverlayService instance;
     private WindowManager windowManager;
     private GuidelineOverlayView guideView;
     private TextView control;
@@ -24,12 +24,12 @@ public class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        instance = this;\n        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         addGuide();
         addControl();
     }
 
-    private int overlayType() {
+    public static void updateDetectedBalls(java.util.List<BallDetector.Ball> balls) {\n        OverlayService s = instance;\n        if (s != null && s.guideView != null) {\n            final java.util.List<BallDetector.Ball> copy = new java.util.ArrayList<>(balls);\n            s.guideView.post(() -> s.guideView.setDetectedBalls(copy));\n        }\n    }\n\n    private int overlayType() {
         return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
     }
 
@@ -112,7 +112,7 @@ public class OverlayService extends Service {
     }
 
     @Override
-    public void onDestroy() {
+    public void onDestroy() {\n        if (instance == this) instance = null;
         if (windowManager != null) {
             if (guideView != null) windowManager.removeView(guideView);
             if (control != null) windowManager.removeView(control);
