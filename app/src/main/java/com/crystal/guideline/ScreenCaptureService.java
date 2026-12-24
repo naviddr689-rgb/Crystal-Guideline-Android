@@ -82,6 +82,7 @@ public class ScreenCaptureService extends Service {
                     framesReceived++;
                     java.util.List<BallDetector.Ball> balls = BallDetector.detect(image);
                     OverlayService.updateDetectedBalls(balls);
+                    OverlayService.updateDebugStatus("Frames: " + framesReceived + " | " + BallDetector.getDebugStatus());
                     if (framesReceived == 1) {
                         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                         nm.notify(41, buildNotification("Screen capture connected"));
