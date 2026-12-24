@@ -13,7 +13,8 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
-public class OverlayService extends Service {\n    private static volatile OverlayService instance;
+public class OverlayService extends Service {
+    private static volatile OverlayService instance;
     private WindowManager windowManager;
     private GuidelineOverlayView guideView;
     private TextView control;
@@ -24,12 +25,21 @@ public class OverlayService extends Service {\n    private static volatile Overl
     @Override
     public void onCreate() {
         super.onCreate();
-        instance = this;\n        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        instance = this;
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         addGuide();
         addControl();
     }
 
-    public static void updateDetectedBalls(java.util.List<BallDetector.Ball> balls) {\n        OverlayService s = instance;\n        if (s != null && s.guideView != null) {\n            final java.util.List<BallDetector.Ball> copy = new java.util.ArrayList<>(balls);\n            s.guideView.post(() -> s.guideView.setDetectedBalls(copy));\n        }\n    }\n\n    private int overlayType() {
+    public static void updateDetectedBalls(java.util.List<BallDetector.Ball> balls) {
+        OverlayService s = instance;
+        if (s != null && s.guideView != null && balls != null) {
+            final java.util.List<BallDetector.Ball> copy = new java.util.ArrayList<>(balls);
+            s.guideView.post(() -> s.guideView.setDetectedBalls(copy));
+        }
+    }
+
+    private int overlayType() {
         return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
     }
 
@@ -112,7 +122,8 @@ public class OverlayService extends Service {\n    private static volatile Overl
     }
 
     @Override
-    public void onDestroy() {\n        if (instance == this) instance = null;
+    public void onDestroy() {
+        if (instance == this) instance = null;
         if (windowManager != null) {
             if (guideView != null) windowManager.removeView(guideView);
             if (control != null) windowManager.removeView(control);
