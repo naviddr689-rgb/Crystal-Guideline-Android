@@ -105,7 +105,7 @@ public final class BallDetector {
 
         seen=new boolean[mask.length];
         List<Candidate> candidates=new ArrayList<>();
-        float expected=tableW*0.030f;
+        float expected=tableW*step*0.030f;
         float minSize=Math.max(12f,expected*0.52f);
         float maxSize=expected*2.15f;
         for (int p=0; p<mask.length; p++) {
