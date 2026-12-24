@@ -121,7 +121,7 @@ public final class BallDetector {
                 for (int dy=-1; dy<=1; dy++) for (int dx=-1; dx<=1; dx++) {
                     if (dx==0 && dy==0) continue;
                     int nx=x+dx, ny=y+dy;
-                    if (nx<top || ny<left || nx>=gw || ny>=gh) continue;
+                    if (nx<left || ny<top || nx>=gw || ny>=gh) continue;
                     int ni=ny*gw+nx;
                     if (!seen[ni] && mask[ni]==type) {
                         seen[ni]=true; queue[tail++]=ni;
