@@ -15,6 +15,7 @@ import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.util.DisplayMetrics;
@@ -27,43 +28,31 @@ public class ScreenCaptureService extends Service {
     private MediaProjection projection;
     private VirtualDisplay virtualDisplay;
     private ImageReader imageReader;
-    private int framesReceived = 0;
+    private HandlerThread analysisThread;
+    private Handler analysisHandler;
+    private volatile int framesReceived = 0;
 
-    @Override
-    public void onCreate() {
+    @Override public void onCreate() {
         super.onCreate();
         createNotificationChannel();
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) {
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        startForeground(41, buildNotification("Screen analysis is active"));
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) { stopSelf(); return START_NOT_STICKY; }
+        startForeground(41, buildNotification("Starting screen capture…"));
         int resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0);
         Intent resultData = getResultData(intent);
-        if (resultData == null) {
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        MediaProjectionManager manager =
-                (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        if (resultData == null) { OverlayService.updateDebugStatus("ERROR: missing capture permission data"); stopSelf(); return START_NOT_STICKY; }
+        MediaProjectionManager manager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         projection = manager.getMediaProjection(resultCode, resultData);
-        if (projection == null) {
-            stopSelf();
-            return START_NOT_STICKY;
-        }
+        if (projection == null) { OverlayService.updateDebugStatus("ERROR: MediaProjection unavailable"); stopSelf(); return START_NOT_STICKY; }
         startCapture();
         return START_NOT_STICKY;
     }
 
     @SuppressWarnings("deprecation")
     private Intent getResultData(Intent intent) {
-        if (Build.VERSION.SDK_INT >= 33) {
-            return intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent.class);
-        }
+        if (Build.VERSION.SDK_INT >= 33) return intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent.class);
         return intent.getParcelableExtra(EXTRA_RESULT_DATA);
     }
 
@@ -71,72 +60,59 @@ public class ScreenCaptureService extends Service {
         WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         DisplayMetrics metrics = new DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(metrics);
-        imageReader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels,
-                PixelFormat.RGBA_8888, 2);
+        analysisThread = new HandlerThread("CrystalFrameAnalysis");
+        analysisThread.start();
+        analysisHandler = new Handler(analysisThread.getLooper());
+        imageReader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 3);
         imageReader.setOnImageAvailableListener(reader -> {
             Image image = null;
             try {
                 image = reader.acquireLatestImage();
-                if (image != null) {
-                    // Analyze sampled pixels locally; no frame is uploaded or persisted.
-                    framesReceived++;
-                    java.util.List<BallDetector.Ball> balls = BallDetector.detect(image);
-                    OverlayService.updateDetectedBalls(balls);
-                    OverlayService.updateDebugStatus("Frames: " + framesReceived + " | " + BallDetector.getDebugStatus());
-                    if (framesReceived == 1) {
-                        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                        nm.notify(41, buildNotification("Screen capture connected"));
-                    }
+                if (image == null) return;
+                int count = ++framesReceived;
+                if (count == 1) {
+                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    nm.notify(41, buildNotification("Screen capture connected"));
                 }
-            } catch (RuntimeException ignored) {
-                // A frame may be unavailable while rotating or stopping.
+                java.util.List<BallDetector.Ball> balls = BallDetector.detect(image);
+                OverlayService.updateDetectedBalls(balls);
+                OverlayService.updateDebugStatus("Frames: " + count + " | " + BallDetector.getDebugStatus());
+            } catch (Throwable error) {
+                OverlayService.updateDebugStatus("FRAME ERROR: " + error.getClass().getSimpleName());
             } finally {
                 if (image != null) image.close();
             }
-        }, new Handler(Looper.getMainLooper()));
+        }, analysisHandler);
 
-        virtualDisplay = projection.createVirtualDisplay(
-                "CrystalGuidelineCapture",
+        virtualDisplay = projection.createVirtualDisplay("CrystalGuidelineCapture",
                 metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader.getSurface(), null, null);
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, imageReader.getSurface(), null, null);
         projection.registerCallback(new MediaProjection.Callback() {
-            @Override
-            public void onStop() {
-                stopSelf();
-            }
+            @Override public void onStop() { stopSelf(); }
         }, new Handler(Looper.getMainLooper()));
+        OverlayService.updateDebugStatus("Capture started | waiting for first frame");
     }
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                    "Crystal screen analysis", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Crystal screen analysis", NotificationManager.IMPORTANCE_LOW);
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
         }
     }
 
     private Notification buildNotification(String message) {
-        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, CHANNEL_ID)
-                : new Notification.Builder(this);
-        return builder.setContentTitle("Crystal Guideline")
-                .setContentText(message)
-                .setSmallIcon(android.R.drawable.ic_menu_view)
-                .setOngoing(true)
-                .build();
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
+        return builder.setContentTitle("Crystal Guideline").setContentText(message)
+                .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build();
     }
 
-    @Override
-    public void onDestroy() {
+    @Override public void onDestroy() {
         if (virtualDisplay != null) virtualDisplay.release();
         if (imageReader != null) imageReader.close();
         if (projection != null) projection.stop();
+        if (analysisThread != null) analysisThread.quitSafely();
         super.onDestroy();
     }
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    @Override public IBinder onBind(Intent intent) { return null; }
 }
