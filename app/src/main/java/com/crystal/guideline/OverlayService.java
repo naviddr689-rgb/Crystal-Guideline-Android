@@ -31,6 +31,11 @@ public class OverlayService extends Service {
         addControl();
     }
 
+    public static void updateDebugStatus(String status) {
+        OverlayService s = instance;
+        if (s != null && s.guideView != null) s.guideView.post(() -> s.guideView.setDebugStatus(status));
+    }
+
     public static void updateDetectedBalls(java.util.List<BallDetector.Ball> balls) {
         OverlayService s = instance;
         if (s != null && s.guideView != null && balls != null) {
