@@ -9,6 +9,12 @@ import android.view.View;
 public class GuidelineOverlayView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private java.util.List<BallDetector.Ball> detected = new java.util.ArrayList<>();
+    private String debugStatus = "Waiting for screen frames";
+
+    public void setDebugStatus(String status) {
+        debugStatus = status == null ? "No diagnostics" : status;
+        invalidate();
+    }
 
     public GuidelineOverlayView(Context context) {
         super(context);
@@ -23,6 +29,10 @@ public class GuidelineOverlayView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextSize(28);
+        paint.setColor(Color.WHITE);
+        canvas.drawText(debugStatus, 24, 48, paint);
         BallDetector.Ball cue = null;
         BallDetector.Ball target = null;
 
