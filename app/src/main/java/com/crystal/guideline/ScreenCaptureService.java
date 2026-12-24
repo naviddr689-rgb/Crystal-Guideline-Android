@@ -1,5 +1,6 @@
 package com.crystal.guideline;
 
+import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -51,7 +52,7 @@ public class ScreenCaptureService extends Service {
         try {
             int resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0);
             Intent resultData = getResultData(intent);
-            if (resultCode != RESULT_OK || resultData == null) {
+            if (resultCode != Activity.RESULT_OK || resultData == null) {
                 fail("ERROR: screen-capture permission missing; grant it again");
                 return START_NOT_STICKY;
             }
