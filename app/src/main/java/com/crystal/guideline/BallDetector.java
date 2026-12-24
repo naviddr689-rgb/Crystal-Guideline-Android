@@ -39,14 +39,16 @@ public final class BallDetector {
         int gw=(width+step-1)/step, gh=(height+step-1)/step;
         byte[] felt=new byte[gw*gh];
 
-        // First locate the largest connected blue/cyan felt region.
+        // Locate the largest connected green, blue, or cyan felt region.
         for (int gy=0; gy<gh; gy++) {
             int y=Math.min(height-1,gy*step);
             for (int gx=0; gx<gw; gx++) {
                 int x=Math.min(width-1,gx*step);
                 int i=y*rowStride+x*pixelStride;
                 int r=buffer.get(i)&255, g=buffer.get(i+1)&255, b=buffer.get(i+2)&255;
-                if (b>78 && b-r>24 && b>r*1.16f && g>r*1.04f) {
+                boolean blueFelt = b>78 && b-r>24 && b>r*1.16f && g>r*1.04f;
+                boolean greenFelt = g>62 && g-r>18 && g>b*1.02f && g>r*1.12f;
+                if (blueFelt || greenFelt) {
                     felt[gy*gw+gx]=1;
                 }
             }
@@ -96,8 +98,9 @@ public final class BallDetector {
                 int type=0;
                 boolean white=min>178 && max-min<58;
                 boolean blueFelt=b>r*1.12f && b>g*0.98f && b>85;
+                boolean greenFelt=g>r*1.12f && g>b*1.02f && g>62;
                 if (white) type=1;
-                else if (!blueFelt && max>100 && max-min>55) type=2;
+                else if (!blueFelt && !greenFelt && max>100 && max-min>55) type=2;
                 else if (max<58 && min<34) type=3; // black ball
                 mask[gy*gw+gx]=(byte)type;
             }
