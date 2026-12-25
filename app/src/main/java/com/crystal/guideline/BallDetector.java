@@ -86,7 +86,15 @@ public final class BallDetector {
         if (bestCount<100 || tableW<gw*0.38f || tableH<gh*0.30f) { debugStatus = "Table not found | felt=" + bestCount + " | frame=" + width + "x" + height; return result; }
         float tableRatio=(float)tableW/tableH;
         float fill=bestCount/(float)(tableW*tableH);
-        if (tableRatio<1.25f || tableRatio>2.65f || fill<0.48f) { debugStatus = "Table rejected | ratio=" + String.format(java.util.Locale.US, "%.2f", tableRatio) + " | fill=" + String.format(java.util.Locale.US, "%.2f", fill); return result; }
+        // A phone screenshot is portrait: the pool table may be shown either
+        // landscape (ratio > 1) or rotated/portrait (ratio < 1).
+        // Validate the long-to-short side ratio instead of assuming landscape.
+        float longShortRatio = Math.max(tableRatio, 1.0f / Math.max(0.01f, tableRatio));
+        if (longShortRatio < 1.25f || longShortRatio > 2.65f || fill < 0.30f) {
+            debugStatus = "Table rejected | ratio=" + String.format(java.util.Locale.US, "%.2f", tableRatio)
+                    + " | fill=" + String.format(java.util.Locale.US, "%.2f", fill);
+            return result;
+        }
 
         // Only inspect pixels inside the detected felt rectangle.
         byte[] mask=new byte[felt.length];
