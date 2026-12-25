@@ -113,11 +113,8 @@ public class ScreenCaptureService extends Service {
                     nm.notify(NOTIFICATION_ID, buildNotification("Screen capture connected"));
                 }
 
-                // Report frame arrival before running image analysis, so a detector problem
-                // cannot leave the overlay stuck on "Waiting for screen frames".
-                OverlayService.updateDebugStatus("Frame received: " + count
-                        + " (" + image.getWidth() + "x" + image.getHeight() + ")");
-
+                // Keep detector diagnostics visible. A transient frame-arrival message
+                // on every frame can overwrite the analysis result before it is readable.
                 java.util.List<BallDetector.Ball> balls = BallDetector.detect(image);
                 OverlayService.updateDetectedBalls(balls);
                 OverlayService.updateDebugStatus("Frames: " + count + " | "
