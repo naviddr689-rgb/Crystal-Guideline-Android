@@ -28,6 +28,38 @@ public final class BallDetector {
     }
 
     private BallDetector() {}
+    private static boolean hasRedRailFrame(ByteBuffer buffer, int width, int height,
+            int rowStride, int pixelStride, int left, int top, int right, int bottom, int step) {
+        int shortSide = Math.min(right - left + 1, bottom - top + 1);
+        int offset = Math.max(4, Math.round(shortSide * 0.060f));
+        int radius = Math.max(2, Math.round(shortSide * 0.030f));
+        int[][] centers = {
+                {(left + right) / 2, top - offset},
+                {(left + right) / 2, bottom + offset},
+                {left - offset, (top + bottom) / 2},
+                {right + offset, (top + bottom) / 2}
+        };
+        int matchingSides = 0;
+        for (int[] center : centers) {
+            int samples = 0, red = 0;
+            for (int dy = -radius; dy <= radius; dy += 2) {
+                for (int dx = -radius; dx <= radius; dx += 2) {
+                    int gx = center[0] + dx, gy = center[1] + dy;
+                    int x = gx * step, y = gy * step;
+                    if (gx < 0 || gy < 0 || x >= width || y >= height) continue;
+                    int index = y * rowStride + x * pixelStride;
+                    int r = buffer.get(index) & 255;
+                    int g = buffer.get(index + 1) & 255;
+                    int b = buffer.get(index + 2) & 255;
+                    samples++;
+                    if (r > 82 && r > g * 1.22f && r > b * 1.18f) red++;
+                }
+            }
+            if (samples > 0 && red / (float) samples >= 0.16f) matchingSides++;
+        }
+        return matchingSides >= 3;
+    }
+
 
     public static List<Ball> detect(Image image) {
         List<Ball> result = new ArrayList<>();
@@ -93,6 +125,14 @@ public final class BallDetector {
         if (longShortRatio < 1.25f || longShortRatio > 2.65f || fill < 0.30f) {
             debugStatus = "Table rejected | ratio=" + String.format(java.util.Locale.US, "%.2f", tableRatio)
                     + " | fill=" + String.format(java.util.Locale.US, "%.2f", fill);
+            return result;
+        }
+
+        // A blue/teal wallpaper can look like felt. Require the colored cushion
+        // frame around the candidate before accepting it as a pool table.
+        if (!hasRedRailFrame(buffer, width, height, rowStride, pixelStride,
+                left, top, right, bottom, step)) {
+            debugStatus = "Table not found | cushion frame missing";
             return result;
         }
 
