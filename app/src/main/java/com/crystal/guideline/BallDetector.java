@@ -126,7 +126,15 @@ public final class BallDetector {
         }
 
         int tableW=right-left+1, tableH=bottom-top+1;
-        if (bestCount < 100 || tableW < gw * 0.30f || tableH < gh * 0.22f) {
+        // MediaProjection may deliver a portrait-sized buffer even while the game
+        // content is rotated to landscape. Validate using short/long axes rather
+        // than fixed width-vs-height thresholds.
+        int shortBox = Math.min(tableW, tableH);
+        int longBox = Math.max(tableW, tableH);
+        int shortGrid = Math.min(gw, gh);
+        int longGrid = Math.max(gw, gh);
+        if (bestCount < 100 || shortBox < shortGrid * 0.20f
+                || longBox < longGrid * 0.20f) {
             debugStatus = "Table not found | felt=" + bestCount + " | box=" + tableW + "x" + tableH
                     + " | grid=" + gw + "x" + gh + " | frame=" + width + "x" + height;
             return result;
