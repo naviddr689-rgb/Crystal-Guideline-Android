@@ -7,7 +7,10 @@ import java.util.List;
 
 public final class BallDetector {
     private static volatile String debugStatus = "Waiting for screen frames";
+    private static volatile int frameWidth = 0, frameHeight = 0;
     public static String getDebugStatus() { return debugStatus; }
+    public static int getFrameWidth() { return frameWidth; }
+    public static int getFrameHeight() { return frameHeight; }
     public static final class Ball {
         public final float x, y, radius;
         public final boolean cue;
@@ -77,6 +80,8 @@ public final class BallDetector {
         if (image == null || image.getPlanes().length == 0) { debugStatus = "No image frame"; return result; }
 
         int width=image.getWidth(), height=image.getHeight();
+        frameWidth = width;
+        frameHeight = height;
         Image.Plane plane=image.getPlanes()[0];
         ByteBuffer buffer=plane.getBuffer();
         int pixelStride=plane.getPixelStride(), rowStride=plane.getRowStride();
