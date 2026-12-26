@@ -30,34 +30,45 @@ public final class BallDetector {
     private BallDetector() {}
     private static boolean hasRedRailFrame(ByteBuffer buffer, int width, int height,
             int rowStride, int pixelStride, int left, int top, int right, int bottom, int step) {
-        int shortSide = Math.min(right - left + 1, bottom - top + 1);
-        int offset = Math.max(4, Math.round(shortSide * 0.060f));
-        int radius = Math.max(2, Math.round(shortSide * 0.030f));
-        int[][] centers = {
-                {(left + right) / 2, top - offset},
-                {(left + right) / 2, bottom + offset},
-                {left - offset, (top + bottom) / 2},
-                {right + offset, (top + bottom) / 2}
-        };
-        int matchingSides = 0;
-        for (int[] center : centers) {
-            int samples = 0, red = 0;
-            for (int dy = -radius; dy <= radius; dy += 2) {
-                for (int dx = -radius; dx <= radius; dx += 2) {
-                    int gx = center[0] + dx, gy = center[1] + dy;
+        // The felt component normally ends just inside the cushion. Sample a band
+        // immediately outside all four edges instead of one point far from each edge.
+        int boxW = right - left + 1;
+        int boxH = bottom - top + 1;
+        int shortSide = Math.min(boxW, boxH);
+        int maxOffset = Math.max(3, Math.round(shortSide * 0.085f));
+        int minOffset = Math.max(1, Math.round(shortSide * 0.008f));
+        int sideMatches = 0;
+        int totalRed = 0;
+        int totalSamples = 0;
+        for (int side = 0; side < 4; side++) {
+            int red = 0, samples = 0;
+            // Ignore the corners: pockets and shadows often alter their color.
+            for (int t = 18; t <= 82; t += 4) {
+                for (int off = minOffset; off <= maxOffset; off += Math.max(1, step)) {
+                    int gx, gy;
+                    if (side == 0) { gx = left + boxW * t / 100; gy = top - off; }
+                    else if (side == 1) { gx = left + boxW * t / 100; gy = bottom + off; }
+                    else if (side == 2) { gx = left - off; gy = top + boxH * t / 100; }
+                    else { gx = right + off; gy = top + boxH * t / 100; }
                     int x = gx * step, y = gy * step;
                     if (gx < 0 || gy < 0 || x >= width || y >= height) continue;
                     int index = y * rowStride + x * pixelStride;
+                    if (index < 0 || index + 2 >= buffer.limit()) continue;
                     int r = buffer.get(index) & 255;
                     int g = buffer.get(index + 1) & 255;
                     int b = buffer.get(index + 2) & 255;
                     samples++;
-                    if (r > 82 && r > g * 1.22f && r > b * 1.18f) red++;
+                    if (r > 72 && r > g * 1.18f && r > b * 1.14f) red++;
                 }
             }
-            if (samples > 0 && red / (float) samples >= 0.16f) matchingSides++;
+            totalRed += red;
+            totalSamples += samples;
+            if (samples > 0 && red / (float) samples >= 0.075f) sideMatches++;
         }
-        return matchingSides >= 3;
+        // Three visible cushion sides are enough; one edge may be hidden by UI,
+        // crop, or a dark pocket/shadow.
+        return sideMatches >= 3 || (totalSamples > 0 && totalRed / (float) totalSamples >= 0.105f
+                && sideMatches >= 2);
     }
 
 
@@ -115,14 +126,18 @@ public final class BallDetector {
         }
 
         int tableW=right-left+1, tableH=bottom-top+1;
-        if (bestCount<100 || tableW<gw*0.38f || tableH<gh*0.30f) { debugStatus = "Table not found | felt=" + bestCount + " | frame=" + width + "x" + height; return result; }
+        if (bestCount < 100 || tableW < gw * 0.30f || tableH < gh * 0.22f) {
+            debugStatus = "Table not found | felt=" + bestCount + " | box=" + tableW + "x" + tableH
+                    + " | grid=" + gw + "x" + gh + " | frame=" + width + "x" + height;
+            return result;
+        }
         float tableRatio=(float)tableW/tableH;
         float fill=bestCount/(float)(tableW*tableH);
         // A phone screenshot is portrait: the pool table may be shown either
         // landscape (ratio > 1) or rotated/portrait (ratio < 1).
         // Validate the long-to-short side ratio instead of assuming landscape.
         float longShortRatio = Math.max(tableRatio, 1.0f / Math.max(0.01f, tableRatio));
-        if (longShortRatio < 1.25f || longShortRatio > 2.65f || fill < 0.30f) {
+        if (longShortRatio < 1.30f || longShortRatio > 2.75f || fill < 0.24f) {
             debugStatus = "Table rejected | ratio=" + String.format(java.util.Locale.US, "%.2f", tableRatio)
                     + " | fill=" + String.format(java.util.Locale.US, "%.2f", fill);
             return result;
@@ -132,7 +147,7 @@ public final class BallDetector {
         // frame around the candidate before accepting it as a pool table.
         if (!hasRedRailFrame(buffer, width, height, rowStride, pixelStride,
                 left, top, right, bottom, step)) {
-            debugStatus = "Table not found | cushion frame missing";
+            debugStatus = "Table candidate | cushion not confirmed | ratio=" + String.format(java.util.Locale.US, "%.2f", tableRatio) + " | fill=" + String.format(java.util.Locale.US, "%.2f", fill);
             return result;
         }
 
