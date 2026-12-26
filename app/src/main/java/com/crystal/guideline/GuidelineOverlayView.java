@@ -30,9 +30,20 @@ public class GuidelineOverlayView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         paint.setStyle(Paint.Style.FILL);
-        paint.setTextSize(28);
+        paint.setTextSize(24);
         paint.setColor(Color.WHITE);
-        canvas.drawText(debugStatus, 24, 48, paint);
+        int frameW = BallDetector.getFrameWidth();
+        int frameH = BallDetector.getFrameHeight();
+        String mapping = " | overlay=" + getWidth() + "x" + getHeight()
+                + " map=" + frameW + "x" + frameH;
+        canvas.drawText(debugStatus + mapping, 18, 42, paint);
+
+        // Detector coordinates are in captured-image pixels. Map them to the
+        // actual overlay view size instead of assuming both coordinate spaces match.
+        int save = canvas.save();
+        if (frameW > 0 && frameH > 0 && getWidth() > 0 && getHeight() > 0) {
+            canvas.scale(getWidth() / (float) frameW, getHeight() / (float) frameH);
+        }
         BallDetector.Ball cue = null;
         BallDetector.Ball target = null;
 
@@ -62,7 +73,11 @@ public class GuidelineOverlayView extends View {
                 paint.setColor(Color.CYAN);
                 paint.setStrokeWidth(5);
                 canvas.drawLine(cue.x, cue.y, target.x, target.y, paint);
+                paint.setColor(Color.YELLOW);
+                paint.setStrokeWidth(4);
+                canvas.drawCircle(target.x, target.y, Math.max(16, target.radius + 9), paint);
             }
         }
+        canvas.restoreToCount(save);
     }
 }
