@@ -8,9 +8,14 @@ import java.util.List;
 public final class BallDetector {
     private static volatile String debugStatus = "Waiting for screen frames";
     private static volatile int frameWidth = 0, frameHeight = 0;
+    private static volatile int tableLeft = 0, tableTop = 0, tableRight = 0, tableBottom = 0;
     public static String getDebugStatus() { return debugStatus; }
     public static int getFrameWidth() { return frameWidth; }
     public static int getFrameHeight() { return frameHeight; }
+    public static int getTableLeft() { return tableLeft; }
+    public static int getTableTop() { return tableTop; }
+    public static int getTableRight() { return tableRight; }
+    public static int getTableBottom() { return tableBottom; }
     public static final class Ball {
         public final float x, y, radius;
         public final boolean cue;
@@ -144,6 +149,10 @@ public final class BallDetector {
                     + " | grid=" + gw + "x" + gh + " | frame=" + width + "x" + height;
             return result;
         }
+        tableLeft = left * step;
+        tableTop = top * step;
+        tableRight = Math.min(width - 1, right * step);
+        tableBottom = Math.min(height - 1, bottom * step);
         float tableRatio=(float)tableW/tableH;
         float fill=bestCount/(float)(tableW*tableH);
         // A phone screenshot is portrait: the pool table may be shown either
